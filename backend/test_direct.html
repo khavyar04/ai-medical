@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Direct Backend Test</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 40px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 6px;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        pre {
+            background: #f3f4f6;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+        }
+
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>🧪 Direct Backend Test</h1>
+    <p>This tests the Flask backend directly (bypassing Next.js)</p>
+
+    <input type="file" id="fileInput" accept="image/*">
+    <button onclick="testBackend()">Test Upload</button>
+
+    <div id="result"></div>
+
+    <script>
+        async function testBackend() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) {
+                alert('Please select a file first');
+                return;
+            }
+
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p>⏳ Uploading to Flask backend...</p>';
+
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+
+                console.log('Sending to: http://127.0.0.1:5010/api/parse-document');
+
+                const response = await fetch('http://127.0.0.1:5010/api/parse-document', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                console.log('Response status:', response.status);
+                console.log('Content-Type:', response.headers.get('content-type'));
+
+                const contentType = response.headers.get('content-type');
+
+                if (contentType && contentType.includes('application/json')) {
+                    const data = await response.json();
+
+                    if (data.success) {
+                        resultDiv.innerHTML = `
+                            <div class="success">
+                                <h3>✅ Success!</h3>
+                                <p><strong>Document Type:</strong> ${data.doc_type}</p>
+                                <p><strong>Pages:</strong> ${data.pages.length}</p>
+                                <p><strong>Text Extracted:</strong> ${data.pages[0].raw_text.length} characters</p>
+                            </div>
+                            <h4>Full Response:</h4>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        `;
+                    } else {
+                        resultDiv.innerHTML = `
+                            <div class="error">
+                                <h3>❌ Backend Error</h3>
+                                <p>${data.error}</p>
+                            </div>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        `;
+                    }
+                } else {
+                    const text = await response.text();
+                    resultDiv.innerHTML = `
+                        <div class="error">
+                            <h3>❌ Backend returned HTML instead of JSON</h3>
+                            <p><strong>Content-Type:</strong> ${contentType}</p>
+                        </div>
+                        <pre>${text.substring(0, 1000)}</pre>
+                    `;
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h3>❌ Connection Error</h3>
+                        <p>${error.message}</p>
+                        <p>Make sure Flask is running on port 5010</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+
+</html>
